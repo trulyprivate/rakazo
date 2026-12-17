@@ -25,6 +25,37 @@ describe("experiments", () => {
     });
   });
 
+  it("links trial enrollment to connection attempts and successes without enrolling at signup", () => {
+    const capture = vi.fn();
+    const experiments = createExperiments("trial-model-picker");
+    const tagged = addExperimentTags(
+      { capture, setPersonProperties: vi.fn(), flush: async () => {} },
+      experiments,
+    );
+    const tags = experiments.tags("trial-model-picker", "user-1");
+    tagged?.capture("user-1", { name: "account_created", surface: "web" });
+    tagged?.capture("user-1", { name: "trial_model_picker_assigned" });
+    tagged?.capture("user-1", { name: "model_connect_started", method: "oauth" });
+    tagged?.capture("user-1", { name: "model_connected", method: "oauth" });
+    expect(capture.mock.calls.map((call) => call[3])).toEqual([undefined, tags, tags, tags]);
+  });
+
+  it("links mobile signup and return messages even when reply mode is the only test", () => {
+    const capture = vi.fn();
+    const analytics = { capture, setPersonProperties: vi.fn(), flush: async () => {} };
+    const experiments = createExperiments("first-bot-reply-mode");
+    const tagged = addExperimentTags(analytics, experiments);
+    const signup = { name: "account_created", surface: "ios" } as const;
+    const message = { name: "message_sent", trigger: "user" } as const;
+    tagged?.capture("user-3", signup);
+    tagged?.capture("user-3", message);
+    const tags = { "first-bot-reply-mode": "messages" };
+    expect(capture.mock.calls).toEqual([
+      ["user-3", signup, undefined, tags],
+      ["user-3", message, undefined, tags],
+    ]);
+  });
+
   it("uses the same assignment for signup and worker run events during the test", () => {
     const capture = vi.fn();
     const analytics = { capture, setPersonProperties: vi.fn(), flush: async () => {} };
